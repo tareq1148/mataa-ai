@@ -23,6 +23,7 @@ function activity(t){
    rail.append(el('small','','بحث الويب · المصادر لا تثبت السعر أو التوصيل'))
    let links=el('div','choice');t.r.sources.forEach(u=>links.append(link(u)));rail.append(links)
  }
+ if(t.traceId)rail.append(el('small','','Langfuse · '+t.traceId))
  area.append(rail)
  area.ontoggle=()=>{if(!live)t.expanded=area.open}
  return area
@@ -41,7 +42,7 @@ async function readActivity(res,t,c){
    if(!str.startsWith('data: '))continue
    const e=JSON.parse(str.slice(6));t.elapsed=e.ms||0
    if(e.error)throw Error(e.error)
-   if(e.result){t.r=tidy(e.result);continue}
+   if(e.result){t.traceId=e.traceId;t.r=tidy(e.result);continue}
    if(e.status==='start')t.steps.push({agent:e.agent,start:e.ms,at:Date.now(),detail:e.detail})
    const step=t.steps.at(-1)
    step.detail=e.detail
