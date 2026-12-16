@@ -1,6 +1,6 @@
 ﻿function viewData(raw){
  const r={...raw,items:raw.items.map(x=>({...x}))}
- const generic=u=>/\/(c|categories|category|search|collections)(\/|\?|$)/i.test(u)
+ const generic=u=>/\/(c|categories|category|search|collections|lighting|cat|product-category|all-products)(\/|\?|$)/i.test(u)
  const repeated=new Set(r.items.filter(i=>i.url&&r.items.filter(j=>j.url===i.url&&j.name!==i.name).length>0).map(i=>i.url))
  r.sources=[...new Set(r.sources)].filter(u=>!generic(u)&&!repeated.has(u))
  const uncertain=/(متاح|متوفر|توصيل|يوصل|يصل|شحن|مضمون|delivery|in stock|available|يُشحن|تصل|توصّل|يتوفر|قبل الخميس)/i

@@ -1,7 +1,7 @@
 ﻿function checkControls(r,source,actions,targets,refresh){
  const entries=[],summary=el('small')
 
- const batch=btn(targets.length===1?'أتحقّق من العرض؟':targets.length===2?'أتحقّق من العرضين؟':'أتحقّق من أفضل 3 عروض؟',async()=>{
+ const batch=btn(targets.length===1?'أبحث عن روابط للعرض؟':targets.length===2?'أبحث عن روابط للعرضين؟':'أبحث عن روابط للعروض الثلاثة؟',async()=>{
    if(!web){summary.textContent='فعّل بحث الويب من خيارات البحث أولًا.';return}
    if(batch.disabled)return
    batch.disabled=true
@@ -12,17 +12,17 @@
       const entry=entries.find(x=>x.name===name)
       if(entry && await entry.run())found++
     }
-    summary.textContent='اكتمل الفحص · عُثر على روابط لـ '+found+' من '+targets.length+' عروض. التوصيل غير مؤكد.'
+    summary.textContent='انتهى البحث · روابط جديدة لـ '+found+' من '+targets.length+' عروض. التوصيل غير مؤكد.'
    }finally{batch.disabled=false;refresh()}
  },'search')
  if(targets.length)actions.append(batch,summary)
- else actions.append(btn('أبحث عن خيارات أخرى؟',()=>{draft('ابحث عن بدائل بروابط شراء مباشرة ضمن ميزانيتي السابقة');$('form').requestSubmit()},'search'))
+
  return (item,row,links)=>{
    const itemRef=source.items.find(x=>x.name===item.name)
    const result=el('div','checked');result.setAttribute('role','status')
    function paint(data){
     result.replaceChildren()
-    if(!data.links.length){result.append(el('small','','لم نجد رابطًا مطابقًا للموديل في هذا البحث. السعر غير مؤكد.'));return}
+    if(!data.links.length){result.append(el('small','',item.links?.length?'لم نجد رابطًا إضافيًا. الرابط السابق والسعر غير مؤكدين.':'لم نجد رابطًا مطابقًا للموديل في هذا البحث. السعر غير مؤكد.'));return}
     result.append(el('small','','نتيجة البحث · '+data.checked+' بتوقيت الرياض'))
     for(const x of data.links){
       const line=el('div','row')
@@ -48,7 +48,7 @@
     finally{button.disabled=false}
    }
    function run(){if(!task)task=verify().finally(()=>{task=null});return task}
-   const button=btn('تحقّق من العرض',run,'search')
+   const button=btn('ابحث عن روابط',run,'search')
    entries.push({name:item.name,run})
    button.className='verify'
    links.append(button)

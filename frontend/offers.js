@@ -43,7 +43,11 @@ function shortlist(r,t){
  feed.append(root)
  function draw(message=''){
   const c=r.constraints||{},models=rankedModels(viewData(t.r))
-  const top=models.filter(m=>m.links.length&&!m.over&&(r.linkRequest||!c.cap||m.high)).slice(0,3)
+  const desks=r.desk==='single'||/مكتب(?:\s|$)/.test(t.q)
+  const eligible=models.filter(m=>!m.over)
+  const top=eligible.filter(m=>m.links.length&&(r.linkRequest||!c.cap||m.high)).slice(0,desks?2:3)
+  const missing=eligible.filter(m=>!m.links.length&&m.high)
+  if(top.length<2)top.push(...missing.slice(0,2-top.length))
   const rest=models.filter(m=>!top.includes(m))
   const goal=r.kind==='audio'?(/داخل الأذن|earbuds/i.test(t.q)?'سماعات داخل الأذن':'سماعات')+(/عزل|ضجيج|ضوضاء|anc|noise/i.test(t.q)?' بعزل الضجيج':''):t.q.split(/[،؟\n]/)[0].slice(0,60)
   const lower=r.tierFloor&&top.length&&!top.some(m=>m.high>=r.tierFloor)
@@ -52,33 +56,34 @@ function shortlist(r,t){
   const more=group('المزيد'),actions=el('div','checkActions'),cards=el('div','ranked')
   const previous=root.querySelector('.extra')?.open
   more.open=!!previous
-  const targets=(top.length?top:rest.filter(m=>!m.over)).slice(0,3).map(m=>m.name)
+  const targets=top.map(m=>m.name)
   const check=checkControls(r,t.r,actions,targets,()=>{
    if(actions.querySelector('button')?.disabled)return
    draw(actions.querySelector('small')?.textContent||'')
   })
   if(message&&actions.querySelector('small'))actions.querySelector('small').textContent=message
-  if(!top.length)cards.append(el('small','','لم أجد عرضًا برابط وسعر ضمن الميزانية.'))
+  if(!models.length)cards.append(el('small','','لم أجد عروضًا لهذا الطلب.'))
+  else if(!top.length)cards.append(el('small','',eligible.length?'العروض تحتاج تأكيد السعر أو الرابط. التفاصيل في المزيد.':'العروض تتجاوز الميزانية. التفاصيل في المزيد.'))
+  else if(top.some(m=>!m.links.length))cards.append(el('small','','وجدت عروضًا بلا روابط مؤكدة'))
   for(const [idx,m] of [...top,...rest].entries()){
    const primary=idx<top.length
    const row=el('article','piece offer'),line=el('div','offerTitle')
    if(primary)line.append(el('span','rank',String(idx+1)))
    const name=m.links.length?link(m.links[0]):el('b')
-   name.textContent=m.name;name.dir='auto'
+   name.textContent=m.name.replace(/(?:ممتاز[ةه]?|رائع[ةه]?|فاخر[ةه]?|عالي الجودة|excellent|amazing|best ever)/gi,'').trim()||'خيار';name.dir='auto'
    if(m.links.length)name.append(ico('external-link'))
    name.className='modelName'
    const price=m.high?(m.lowPrice===m.high?fmt(m.high):fmt(m.lowPrice)+'–'+fmt(m.high))+' ر.س':'بلا سعر'
    line.append(name,el('strong','offerPrice',price),el('span','priceStatus','سعر غير مؤكد'))
    const info=el('div','offerInfo')
-   const feature=(m.note||'').split(/[،؛\n؟]/).filter(x=>!/(?:سعر|ريال|ر\.س|SAR)/i.test(x)).slice(0,2).join('، ').replace(/[_*]/g,'').trim()
-   const reason=m.low?'سعر منخفض يستدعي التأكد من الإصدار والحالة':feature||(m.anc?'عزل ضجيج مذكور في الوصف':m.label||'تحقّق من المواصفات قبل الاختيار')
+   const reason=m.low?'تحقّق من الإصدار والحالة لانخفاض السعر':m.anc?'عزل الضجيج مذكور في الوصف وغير مؤكد':m.links.length?'مرجع للموديل · المواصفات غير مؤكدة':'رابط المتجر غير مؤكد'
    info.append(el('span','reason',[m.group,reason].filter(Boolean).join(' · ')))
    if(c.cap&&m.high)info.append(el('span',m.over?'caution':'balance',(m.over?'فوق الميزانية ':'المتبقي ')+fmt(Math.abs(c.cap-m.high))+' ر.س'))
    row.append(line,info)
    if(primary)cards.append(row)
    else more.append(row)
    const detail=el('div','modelEvidence'),tools=el('div','row')
-   tools.append(el('b','',m.name))
+   tools.append(el('b','',name.textContent))
    const result=check(m,row,tools)
    detail.append(tools)
    for(const item of m.members)if(item.url)detail.append(link(item.url,(item.price?fmt(item.price)+' ر.س · غير مؤكد · ':'مرجع الموديل · ')))
@@ -89,8 +94,9 @@ function shortlist(r,t){
   showSources(r,more)
   if(r.tierFloor)more.append(el('small','','بدأ البحث من '+fmt(r.tierFloor)+' إلى '+fmt(c.cap)+' ر.س ثم شمل بدائل أقل تكلفة. الترتيب مبدئي حسب المواصفات والأسعار غير المؤكدة.'))
   if(t.steps)more.append(activity(t))
-  const delivery=el('div','delivery',[c.city?'الوصول إلى '+c.city:'الوصول',c.deadline,'غير مؤكد · الشحن والإجمالي غير معروفين'].filter(Boolean).join(' '))
-  root.replaceChildren(intro,cards,delivery,actions,more)
+  const delivery=el('div','delivery',[c.city?'الوصول إلى '+c.city:'الوصول',c.deadline,'غير مؤكد · المخزون والشحن والإجمالي غير مؤكدة'].filter(Boolean).join(' '))
+  root.replaceChildren(intro,cards,delivery,actions)
+  if(more.childElementCount>1)root.append(more)
  }
  draw()
 }

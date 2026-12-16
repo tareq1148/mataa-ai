@@ -96,7 +96,7 @@ from fastapi.responses import StreamingResponse
 from typing import TypedDict
 from time import monotonic
 
-import store_prices, agents, monitor
+import store_prices, agents, monitor, desk
 from photo import vision_agent
 
 research_agent=agents.Agent('Product researcher','Execute the selected search plan',prompt,
@@ -122,7 +122,8 @@ def signal(agent,status,detail):
 def plan(s):
     signal('plan','start','أراجع طلبك والميزانية والمدينة')
     body=s['body']
-    question=None if body.image or comparison(body) else clarify(body)
+    body=body.model_copy(update={'history':[t for t in body.history if not desk.unsafe(t.q)]})
+    question=desk.clarification(body) or (None if body.image or comparison(body) else clarify(body))
     strategy=None
     if not question and body.web and not body.image:
         strategy=agents.decide(agents.planner,dict(request=body.text,limits=constraints(body),
@@ -131,7 +132,7 @@ def plan(s):
         strategy=agents.Plan(intent='comparison' if comparison(body) else 'alternatives',
             priority='value',target=3 if premium_anc(body) else 1)
     signal('plan','done','نحتاج توضيحًا قبل البحث' if question else ('اخترت البحث في الويب' if body.web else 'الإجابة دون بحث خارجي'))
-    return {'plan':strategy,'attempt':0,'clarify':bool(question),'result':question or {}}
+    return {'body':body,'plan':strategy,'attempt':0,'clarify':bool(question),'result':question or {}}
 
 def vision(s):
     body=s['body']
@@ -158,6 +159,32 @@ def research(s):
         signal('research','done','تعذّر البحث الإضافي، احتفظت بالنتائج السابقة')
         return {'response':None}
 
+def search_parts(body,model,opts,limits):
+    from concurrent.futures import ThreadPoolExecutor
+    from contextvars import copy_context
+    def one(n,label,amount):
+        query=f'{label} سعر شراء السعودية '+(f'حتى {amount/100:g} ريال' if amount else '')+' '+limits['city']
+        try:
+            with monitor.observe('workspace.part','generation',model=model) as span:
+                response=OpenAI(timeout=35,max_retries=0).responses.create(
+                    model=model,store=False,input=query,**opts,max_output_tokens=1500,
+                    instructions=prompt+' Find up to two listings for the single specified product category, no sets or bundles. Use Arabic item labels, direct product links and actual SAR prices or null.')
+                monitor.usage(span,response)
+                part=format_result(response)
+                part['basket']=False
+                offers(part,response.output_text,body)
+                part['items']=[i for i in part['items'] if desk.category(i)==n]
+                return part
+        except Exception as exc:
+            print('component lookup',type(exc).__name__)
+            return dict(items=[],sources=[],searched=False)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        tasks=[pool.submit(copy_context().run,one,n,label,amount) for n,(label,amount) in enumerate(zip(
+            ['طاولة مكتب للعمل','كرسي مكتب','مصباح مكتب LED'],desk.allocation(limits['cap'])))]
+        parts=[task.result() for task in tasks]
+    return dict(items=[i for p in parts for i in p['items']],sources=list(dict.fromkeys(u for p in parts for u in p['sources'])),
+                searched=any(p['searched'] for p in parts),answer='تجهيز مكتب',basket=True,quick=[])
+
 def run_search(s):
     body=s['body']
     role='research' if body.web else 'advisor'
@@ -174,7 +201,20 @@ def run_search(s):
         previous=[i['name'][:80] for i in s['result']['items'][:4]]
         query=body.model_dump_json()+' '+fix+' Previous candidates: '+json.dumps(previous,ensure_ascii=False)
         if premium_anc(body):query+=' Include midrange ANC alternatives, Sony WH-CH720N and Soundcore Q45.'
+    mode=desk.intent(body.text) if not s.get('photo_label') else ''
+    if mode in ('single','full'):
+        limits=constraints(body)
+        query=body.text+' '+json.dumps(limits,ensure_ascii=False)
+        if mode=='full':
+            rules+=' Return basket=true with exactly one desk, one chair, one lamp. Label each by category. Use actual individual SAR listing prices or null. Allocation in halalas desk/chair/lamp: '+str(desk.allocation(limits['cap']))
+        else:
+            rules+=' Return desk tables only, basket=false. Up to two alternatives. No chairs or lights.'
+        if s.get('attempt'):query+=' '+agents.FIX[s['reason']]
     opts=dict(tools=[dict(type='web_search',user_location=dict(type='approximate',country='SA'))],include=['web_search_call.action.sources'],tool_choice='required') if body.web else {}
+    if mode=='full' and body.web and not s.get('attempt'):
+        data=search_parts(body,model,opts,limits)
+        signal(role,'done','اكتمل البحث المنفصل عن الطاولة والكرسي والإضاءة')
+        return {'response':data}
     with monitor.observe('research.model','generation',model=model) as span:
         with OpenAI(timeout=100,max_retries=0).responses.stream(model=model,store=False,instructions=rules,input=query,max_output_tokens=3600,**opts) as stream:
             count=0
@@ -205,13 +245,21 @@ def review(s):
         return {'retry':False}
 
 def inspect_results(s):
-    data=comparison_result(s['response'],s['body']) if comparison(s['body']) else format_result(s['response'])
-    if not s.get('photo_label'):offers(data,s['response'].output_text,s['body'])
+    if isinstance(s['response'],dict):data=s['response']
+    else:data=comparison_result(s['response'],s['body']) if comparison(s['body']) else format_result(s['response'])
+    if not s.get('photo_label'):
+        if desk.intent(s['body'].text)=='single':data['basket']=False
+        offers(data,getattr(s['response'],'output_text',''),s['body'])
+        if data.get('kind')!='comparison':desk.prepare(data,s['body'])
     body=s['body']
     limits=constraints(body)
     if s.get('attempt'):
         old=s['result']
-        if old['basket'] or data['basket'] or data.get('kind')=='comparison':
+        if old.get('kind')=='workspace':
+            data['sources']=list(dict.fromkeys(old['sources']+data['sources']))
+            data['items']=old['items']+data['items']
+            desk.prepare(data,body)
+        elif old['basket'] or data['basket'] or data.get('kind')=='comparison':
             if old['basket']!=data['basket'] or agents.quality(old,limits['cap'])>agents.quality(data,limits['cap']):data=old
         else:
             data['sources']=list(dict.fromkeys(old['sources']+data['sources']))
@@ -219,8 +267,11 @@ def inspect_results(s):
                 data['items']=(old['items']+[i for i in data['items'] if i not in old['items']])[:24]
             data['kind']=old.get('kind') or data.get('kind')
             if premium_anc(body):data['tierFloor']=round(limits['cap']*.75)
+    for i in data['items']:
+        if store_prices.CAT.search(i.get('url') or '') or re.search(r'/(?:lighting|cat|product-category|all-products)(?:/|$)',urlsplit(i.get('url') or '').path):i['url']=None
     research_agent.schema.model_validate(data)
     issue=agents.audit(s,data,limits,OpenAI) if body.web else 'none'
+    if body.web and data.get('kind')=='workspace' and any(not i['price'] for i in data['items']):issue='price'
     retry=issue!='none' and not s.get('attempt')
     total=len(data['sources'])
     linked=sum(bool(i['url']) for i in data['items'])
@@ -275,6 +326,10 @@ def finish(s):
     if not d['sources'] and d['searched'] and not comparison(s['body']):
         d['answer']+='\nلم تصل روابط من البحث. الأسعار غير مؤكدة.'
     if not s['clarify'] and d.get('kind')!='comparison':d['constraints']=constraints(s['body'])
+    if d.get('kind')=='workspace':
+        for i in d['items']:
+            i['total_halala']=round(i['price']*100) if i['price'] else None
+        d['complete']=all(i['total_halala'] for i in d['items'])
     if s.get('photo_label'):
         d['kind']='photo'
         if not d['items']:
@@ -309,7 +364,7 @@ g=StateGraph(Run)
 for name,fn in [('plan',plan),('vision',vision),('research',research),('review',review),('prices',price_check),('budget',budget),('report',finish)]:
     g.add_node(name,monitor.tracked(name,fn))
 g.add_edge(START,'plan')
-g.add_conditional_edges('plan',lambda s:'vision' if s['body'].image else ('report' if s['clarify'] else 'research'))
+g.add_conditional_edges('plan',lambda s:'report' if s['clarify'] else ('vision' if s['body'].image else 'research'))
 g.add_conditional_edges('vision',lambda s:'report' if s['clarify'] else 'research')
 g.add_edge('research','review')
 def after_review(s):

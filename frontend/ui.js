@@ -114,12 +114,37 @@ function render(){
   if(!t.r&&t.steps)return; if(!t.r){let wait=el('div','row spin','متاع يجهّز الرد…');wait.prepend(ico('loader'));feed.append(wait);return}
   let r=viewData(t.r),h=el('div','row brand','متاع');let mark=portrait('report');h.prepend(mark)
 
+  if(r.kind==='ignored'){
+   const notice=el('div','terms',r.answer);notice.setAttribute('role','status');feed.append(notice);return
+  }
+  if(r.kind==='desk_choice'){
+   feed.append(el('div','answer',r.answer))
+   if(index===c.turns.length-1){
+    const choices=el('div','choice')
+    for(const q of r.quick)choices.append(btn(q,()=>{if(c.pending)return;draft(q);$('form').requestSubmit()}))
+    feed.append(choices)
+   }
+   return
+  }
   if(['audio','alternatives'].includes(r.kind)){shortlist(r,t);return}
   const prose=el('div','answer')
   r.answer.split(/(_[^_\n]+_)/g).forEach(x=>prose.append(x.startsWith('_')&&x.endsWith('_')?el('em','',x.slice(1,-1)):document.createTextNode(x)))
   feed.append(h,prose)
   showTerms(r)
   if(r.items.length){
+   if(r.kind==='workspace'){
+    for(const i of r.items){
+      const row=el('article','piece')
+      row.append(el('b','',i.label+' · '+i.name),el('div','',i.allocated?'المخصص '+fmt(i.allocated/100)+' ر.س':'لم تُحدد ميزانية'),
+        el('strong','',i.total_halala?'إجمالي القطعة '+fmt(i.total_halala/100)+' ر.س · سعر غير مؤكد':'سعر القطعة غير مؤكد'))
+      if(i.url)row.append(link(i.url,'مرجع غير مؤكد · '))
+      else row.append(el('small','','لا يوجد رابط منتج مؤكد'))
+      feed.append(row)
+    }
+    feed.append(el('div','terms',(r.complete?'إجمالي القطع التقديري':'مجموع الأسعار المتاحة فقط')+' · '+(r.subtotal_halala?fmt(r.subtotal_halala/100)+' ر.س':'غير معروف')+' · المخزون والشحن غير مؤكدين'))
+    if(t.steps)feed.append(activity(t))
+    return
+   }
    if(r.basket){let sum=r.items.reduce((a,i)=>a+Math.round((i.price||0)*100),0)/100
     if(sum){let bar=el('div','piece','مجموع الأسعار التقديرية المتاحة · '+fmt(sum)+' ر.س');if(t.budget){let p=el('progress');p.max=t.budget;p.value=sum;bar.append(p,el('small','',(sum>t.budget?'تجاوز الميزانية بـ ':'المتبقي مبدئيًا ')+fmt(Math.abs(t.budget-sum))+' ريال'))}
     bar.append(el('small','','لا يشمل الشحن أو البنود بلا سعر.'));feed.append(bar)}}
@@ -146,11 +171,12 @@ function render(){
 }
 $('form').onsubmit=async e=>{
  e.preventDefault();let text=box.value.trim(),c=current;if(photoBusy||(!text&&!photoData)||c.pending){box.focus();return}
- let history=c.turns.filter(t=>t.r).slice(-5).map(t=>({q:t.q,a:(t.r.answer+' '+JSON.stringify(t.r.items)).slice(0,3900)}))
+ let history=c.turns.filter(t=>t.r&&t.r.kind!=='ignored').slice(-5).map(t=>({q:t.q,a:(t.r.answer+' '+JSON.stringify(t.r.items)).slice(0,3900)}))
  const amount=text.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/(\d)[٬,](?=\d{3})/g,'$1').match(/(?:ميزانيتي|ميزانية|عندي|بحدود|بميزانية|حدي)\s*(\d+)\s*(آلاف|الاف|ألف|الف|ريال|ر\.س)/)
- const direct=text.match(/([0-9٠-٩]+)\s*ريال/);if(!amount&&direct)c.budget=Number(direct[1].replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));if(amount){let n=Number(amount[1])*(amount[2].startsWith('ر')?1:1000);if(n>0&&n<=10000000)c.budget=n}let image=takePhoto();let t={q:text||"ابحث عن المنتج في الصورة",photo:!!image,budget:c.budget,steps:[],started:Date.now()};if(image)sentImages.set(t,image);c.turns.push(t);chats=[c,...chats.filter(v=>v!==c)];box.value='';store();c.pending=true;render();resize()
- try{let res=await fetch('/ask/stream',{method:'POST',headers:{'Content-Type':'application/json','X-Mataa':'chat'},body:JSON.stringify({text,image,history,city:c.city,budget:c.budget,web})})
- await readActivity(res,t,c)}
+ let requestedBudget=c.budget
+ const direct=text.match(/([0-9٠-٩]+)\s*ريال/);if(!amount&&direct)requestedBudget=Number(direct[1].replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));if(amount){let n=Number(amount[1])*(amount[2].startsWith('ر')?1:1000);if(n>0&&n<=10000000)requestedBudget=n}let image=takePhoto();let t={q:text||"ابحث عن المنتج في الصورة",photo:!!image,budget:requestedBudget,steps:[],started:Date.now()};if(image)sentImages.set(t,image);c.turns.push(t);chats=[c,...chats.filter(v=>v!==c)];box.value='';store();c.pending=true;render();resize()
+ try{let res=await fetch('/ask/stream',{method:'POST',headers:{'Content-Type':'application/json','X-Mataa':'chat'},body:JSON.stringify({text,image,history,city:c.city,budget:requestedBudget,web})})
+ await readActivity(res,t,c);if(t.r?.kind!=='ignored')c.budget=requestedBudget}
  catch(err){t.err=err.message}
  finally{delete c.pending;store();if(current===c)render()}
 }

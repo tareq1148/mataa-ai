@@ -21,7 +21,7 @@ function activity(t){
  if(t.err)rail.append(el('small','',t.err))
  if(t.r&&t.r.searched&&t.r.kind!=='audio'){
    rail.append(el('small','','بحث الويب · المصادر لا تثبت السعر أو التوصيل'))
-   let links=el('div','choice');t.r.sources.forEach(u=>links.append(link(u)));rail.append(links)
+   let links=el('div','choice');viewData(t.r).sources.forEach(u=>links.append(link(u)));rail.append(links)
  }
  if(t.traceId)rail.append(el('small','','Langfuse · '+t.traceId))
  area.append(rail)
