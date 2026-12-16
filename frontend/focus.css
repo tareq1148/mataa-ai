@@ -1,0 +1,40 @@
+﻿[hidden],#budget,#city,#web,.idea small,.idea>svg,#heading{display:none!important}
+#area{max-width:730px;padding-bottom:10vh}
+main{background:radial-gradient(ellipse 45% 38% at 50% 37%,var(--glow),transparent),var(--page)}
+main>header{padding:0 28px}
+main>header img{width:84px}
+.dark main>header img{background:white;padding:4px;border-radius:9px}
+main>header .row button{padding:10px}
+#fresh{font-size:13px}
+#options{max-width:78%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;color:var(--soft);padding-inline:5px}
+#options:hover{color:var(--accent)}
+#ideas{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px auto 0}
+.idea,.idea:hover{border-radius:50px;padding:8px 15px;font-size:13px;font-weight:500;background:transparent;flex-direction:row;gap:7px}
+.idea i,.idea:nth-child(2) i,.idea:nth-child(3) i{background:none;color:var(--soft);padding:0}
+.idea svg{width:16px;height:16px}
+#start .art{width:202px;height:108px}
+#start h1{font-size:clamp(33px,4vw,49px)}
+#start p{margin:6px auto 23px;font-size:15px}
+body:not(.chat) #fine{display:none}
+.chat #area{padding-bottom:0}
+.chat main{background:var(--page)}
+.chat form{padding:10px 16px;border-radius:19px}
+.chat #send{padding:10px}
+.chat #fine{font-size:11px}
+.chat .steps:not(.working){border:none;background:none;margin:8px 0}
+.chat .steps:not(.working) summary{color:var(--soft);padding:5px 0;font-size:12px;justify-content:start}
+.chat .steps summary small{margin-inline-start:5px}
+.chat .steps summary i:last-child{margin-inline-start:auto}
+.extra{margin:10px 0;border-bottom:1px solid var(--line)}
+.extra summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:10px 0;font-size:14px;font-weight:600}
+.extra[open]>summary i{transform:rotate(180deg)}
+.extra[open]{padding-bottom:14px}
+.brand{margin:16px 0 8px}
+.piece{padding:16px 18px}
+.piece .row strong{font-size:16px}
+.piece .row button,.piece .row a{padding:4px 8px;font-size:12px}
+.piece .row:last-child{margin-top:7px}
+.answer{line-height:1.95}
+#messages{scrollbar-width:thin}
+@media(max-width:760px){main>header{padding:0 10px}#fresh{font-size:0;gap:0}#ideas{gap:5px}.idea,.idea:hover{padding:6px 9px;font-size:12px}.idea i{display:none}#start p{font-size:13px}#start .art{height:92px}#options{font-size:11px}}
+

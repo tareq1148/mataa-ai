@@ -1,0 +1,13 @@
+﻿#attach{padding:9px;border-radius:50%;flex:none;color:var(--accent);background:var(--tint);border-color:transparent}#attach svg{width:22px;height:22px}
+#attach:hover,#attach.on{color:white;background:var(--orange)}
+#preview{display:flex;align-items:center;gap:12px;background:var(--page);padding:9px;border-radius:15px;margin:0 0 10px}
+#preview img{width:68px;height:68px;border-radius:11px;object-fit:contain;background:white}
+#preview b{font-size:13px}#preview small{line-height:1.6}
+#removePhoto{margin-inline-start:auto;padding:7px}
+#photoStatus{color:var(--accent);font-size:13px}
+.sentPhoto{display:block;max-width:100%;width:164px;max-height:155px;object-fit:contain;border-radius:12px;background:white;margin-bottom:6px}
+form.drop{outline:2px dashed var(--orange)}
+#options{min-width:0;flex-shrink:1;max-width:60%}
+.chat #messages{min-height:0}
+@media(max-width:550px){#preview small{font-size:10px}#preview img{width:52px;height:52px}#options{max-width:53%}}
+

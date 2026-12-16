@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+*.log
+*.tmp
+*.bak
+*.db
+*.sqlite*
+backend/pc-result.json
+node_modules/
+.coverage
+.DS_Store
+Thumbs.db
