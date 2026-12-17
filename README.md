@@ -110,3 +110,9 @@ node tests/shortlist.cjs
 ## Future Improvements
 
 توسيع تغطية المتاجر، واختبار مطابقة الإصدارات على صور متنوعة، وربط تكاليف الشحن بخدمات موثوقة عند توفرها.
+
+## Acknowledgment and Rights
+
+نُفِّذ هذا المشروع مع أكاديمية سدايا (SDAIA Academy)، وحقوق الأكاديمية محفوظة.
+
+This project was developed with SDAIA Academy. The Academy's rights are reserved.
