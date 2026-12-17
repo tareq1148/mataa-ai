@@ -116,3 +116,6 @@ node tests/shortlist.cjs
 نُفِّذ هذا المشروع مع أكاديمية سدايا (SDAIA Academy)، وحقوق الأكاديمية محفوظة.
 
 This project was developed with SDAIA Academy. The Academy's rights are reserved.
+
+
+[أكاديمية سدايا | SDAIA Academy](https://sdaia.gov.sa/en/Sectors/BuildingCapacity/academy/Pages/default.aspx)
